@@ -14,7 +14,7 @@ main{max-width:1160px}.hero{display:grid;grid-template-columns:45% 50%;justify-c
 h1 button{letter-spacing:inherit;min-width:0}h1 button[aria-pressed=true]{color:var(--ink)}h1 button[aria-pressed=false]{color:#81899d}h1 button:hover{color:var(--a)}#yearInfo{margin:22px 0;order:2;border-top:1px solid #ccd1dc;padding-top:16px}#openMonth{color:var(--a)}.annual .day{display:none}.annual .cells button{font:12px Menlo,monospace;color:#3443b7}.annual .cells button:hover{background:#e8ebff}.scope{font-size:11px;display:flex;gap:7px;margin-top:8px}.scope button{min-height:30px;font:inherit;border:1px solid #d5d9e3}.scope [aria-pressed=true]{background:var(--a);color:white;border-color:var(--a)}
 </style>
 <main><header><div class="logo"></div><button id="switch"></button></header>
-<div class="hero"><div class="details"><div class="row heading"><div><h1></h1><div class="scope"><button>年</button><button>月</button></div></div><div><div class="controls"></div><small id="summary"></small></div></div><div id="yearInfo" hidden><div class="row"><strong id="monthName"></strong><button id="openMonth">查看本月 ↘</button></div><div class="stats" id="means"></div><small id="metricNote"></small></div><div class="day"><div><div id="date"></div><div class="stats"></div><div id="scorebox" hidden><small id="scoretitle"></small><input type="range" id="range"></div><div class="toggles"></div></div><div class="note"><div class="row"><small>// MEMORY</small><small id="weekday"></small></div><textarea rows="2" placeholder="今天有什么值得记住的？" aria-label="今天的回忆"></textarea></div></div></div><div class="globe"><canvas id="planet" width="1200" height="960" tabindex="0" aria-label="左右拖动星球或按方向键切换日期"></canvas><small id="counter"></small></div></div>
+<div class="hero"><div class="details"><div class="row heading"><div><h1></h1><div class="scope"><button>年</button><button>月</button></div></div><div><div class="controls"></div><small id="summary"></small></div></div><div id="yearInfo" hidden><div class="row"><strong id="monthName"></strong><button id="openMonth">查看本月 ↘</button></div><div class="stats" id="means"></div><small id="metricNote"></small></div><div class="day"><div><div id="date"></div><div class="stats"></div><div id="scorebox" hidden><small id="scoretitle"></small><input type="range" id="range"></div><div class="toggles"></div></div><div class="note"><div class="row"><small>// MEMORY</small><button id="voiceOpen"></button><small id="weekday"></small></div><textarea rows="2" placeholder="今天有什么值得记住的？" aria-label="今天的回忆"></textarea></div></div></div><div class="globe"><canvas id="planet" width="1200" height="960" tabindex="0" aria-label="左右拖动星球或按方向键切换日期"></canvas><small id="counter"></small></div></div>
 <div class="track"><div id="axis"><div class="key" title="心情"><span id="face"></span><small class="wide">心情</small></div><small>10</small><small>5</small><small>1</small></div><canvas class="graph" aria-label="每日心情曲线，左右键切换日期" tabindex="0"></canvas></div>
 <div class="habit"><small>// HABITS</small><small class="guide">点格子打卡 · 滑动曲线选日期</small></div>
 <div id="matrix"></div>
@@ -127,4 +127,121 @@ function pick(ev){let r=c.getBoundingClientRect();choose(dates[Math.floor((ev.cl
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pick(e)};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))pick(e)};c.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))choose(dates[index()+(e.key==='ArrowLeft'?-1:1)])};window.onresize=plot;statusText();render()
 </script><script>
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('离线缓存未启用'))
-</script></html>
+</script><style>
+#voiceOpen{gap:7px;color:var(--a);font-size:14px}#voiceOpen svg{width:21px}
+#voice{width:min(94%,435px);max-height:92dvh;background:#fafbfc;color:var(--ink);border:1px solid #ccd1dc;padding:18px}
+#voice::backdrop{background:#16203d55}#voice textarea{border:1px solid #ccd1dc;padding:10px;font-size:16px;margin-top:8px;min-height:95px}
+#voice p{font-size:13px;color:#505972;line-height:1.55;margin:9px 0}
+#voice #listen,#voice #applyVoice{background:#384cff;color:white;padding:0 16px;gap:8px}
+#voice #listen{width:100%}#voice #listen.live{background:#aa2947}
+#fields{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#fields label{padding:10px;background:#e8ebff;color:#293d9a;font-size:14px;cursor:pointer}#fields input{accent-color:#384cff;margin-right:6px}#voice .row{gap:10px}#voiceError{color:#aa2947}
+</style>
+<dialog id="voice" aria-label="普通话记录">
+<div class="row"><strong id="voiceTitle"></strong><button id="cancelVoice" aria-label="取消">取消</button></div>
+<button id="listen"></button><p id="voiceTip"></p>
+<textarea id="transcript" rows="3" placeholder="昨晚睡了七个半小时，今天心情八分，精力六分，打了网球，没看书。" aria-label="可编辑的中文转录"></textarea>
+<p>编辑文字即可更新预览，取消勾选可跳过该项。</p><div id="fields"></div>
+<div class="row"><label><input id="keepText" type="checkbox" checked> 追加原文到日记</label><button id="applyVoice">确认写入</button></div>
+<p id="voiceError" role="status"></p></dialog>
+<script>
+(()=>{
+const mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>'
+const box=$('#voice'),input=$('#transcript'),listen=$('#listen'),tip=$('#voiceTip'),apply=$('#applyVoice'),keep=$('#keepText'),error=$('#voiceError')
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
+let session,items=[],local=false
+// Match short Chinese activity phrases with a nearest-neighbour character n-gram classifier.
+const examples=[
+'打球 打网球 打篮球 踢足球 打羽毛球 去健身房 健身 运动 锻炼 打场网球 跑步 跑了步 慢跑 晨跑 游泳 游了泳 骑行 骑车 瑜伽 力量训练 练腿 练背 爬山',
+'阅读 读书 看书 看了书 读了书 看了本书 读了本书 读小说 看小说 看论文 读论文 翻了几页书',
+'户外 出门散步 出去散步 在外面散步 去公园 晒太阳 爬山 徒步 在室外跑步 户外运动',
+'早睡 睡得早 很早就睡 提前睡觉 早早上床'
+]
+function vector(t){let a=new Set(t);for(let i=1;i<t.length;i++)a.add(t.slice(i-1,i+1));return a}
+const bank=examples.map(s=>s.split(' ').map(vector))
+function match(t,j){
+ const x=vector(t)
+ return bank[j].some(y=>{let n=0;for(let k of y)if(x.has(k))n++;return n/Math.sqrt(x.size*y.size)>=.86})
+}
+function number(t){
+ if(t==='半')return .5
+ let s=t.replace(/两/g,'二').replace(/点/g,'.').replace(/[零一二三四五六七八九]/g,k=>'零一二三四五六七八九'.indexOf(k))
+ if(s.includes('十')){let [l,r]=s.split('十');return Number(l||1)*10+Number(r||0)}
+ return Number(s)
+}
+function parse(raw){
+ let out=new Map(),t=raw.normalize('NFKC').replace(/\s+/g,'').replace(/體/g,'体').replace(/個/g,'个')
+ const num='([0-9零一二两三四五六七八九十]+(?:[.点][0-9零一二三四五六七八九]+)?)'
+ ;['心情|情绪','精力|能量|精神状态|活力'].forEach((label,j)=>{
+ for(let m of t.matchAll(new RegExp('(?:'+label+')(?:评分|打分|我给|给|打|是|有|大概|差不多|为|[:，,]){0,3}'+num+'(分|/10|(?=[,，。！、;；]|$|精力|心情|睡))','g'))){
+ let v=number(m[1]);if(v>=1&&v<=10)out.set(j,v)
+ }})
+ for(let m of t.matchAll(new RegExp('(?:睡眠时间|睡眠|睡觉|睡)(?:了|有|共|大概|差不多|是|时长|将近|:)*'+num+'个?(半)?(?:小时|钟头|h)(半|(?:又)?[0-9一二三四五六七八九十]+分(?:钟)?)?','gi'))){
+ let extra=m[3],v=number(m[1])+(m[2]||extra==='半'?.5:extra?number(extra.replace(/又|分钟?/g,''))/60:0)
+ if(v>=0&&v<=16)out.set(2,Math.round(v*100)/100)
+ }
+ if(!out.has(2)&&/睡了?半个?小时/.test(t))out.set(2,.5)
+ for(let part of t.split(/[，,。！？、;；]|然后|但是|不过|还去/)){
+ if(/明天|打算|准备|计划|想要|想去|如果|下次|本来想|可能会|提醒我/.test(part))continue
+ if(/熬夜|睡得晚|很晚才睡/.test(part))out.set(6,false)
+ let text=part.replace(/(?:[0-9一二两三四五六七八九十]+个?半?|半个?)(?:小时|钟头|分钟|公里|千米|页|场|局|本|篇|会儿|个小时)/g,'').replace(/了|过|一下|的/g,'')
+ for(let j=0;j<4;j++){
+ for(let i=0;i<text.length;i++){
+ let found=0
+ for(let k=2;k<=Math.min(7,text.length-i);k++)if(match(text.slice(i,i+k),j)){found=k;break}
+ if(!found)continue
+ let pre=text.slice(Math.max(0,i-6),i)
+ if(/想|准备|计划|取消|不确定/.test(pre))continue
+ out.set(3+j,!/(?:没|不|未|无)(?:有|能|去|做|再|怎么|参加|进行|在|太|了|打){0,3}$/.test(pre))
+ i+=found-1
+ }
+ }
+ }
+ return [...out].sort((a,b)=>a[0]-b[0])
+}
+function state(){
+ apply.disabled=!!session||!(input.value.trim()&& (keep.checked||$('#fields input:checked')))
+ input.readOnly=!!session;listen.classList.toggle('live',!!session)
+ listen.innerHTML=mic+(session?'结束听写':input.value.trim()?'继续听写':'开始普通话听写')
+}
+function preview(){
+ items=parse(input.value)
+ $('#fields').innerHTML=items.map(([i,v])=>'<label><input type="checkbox" checked>'+[...metrics,...habits][i]+' '+(i<3?v+(i===2?' h':' 分'):v?'✓':'未完成')+'</label>').join('')
+ if(!items.length&&input.value.trim())$('#fields').textContent='未识别到具体项目，可仅保存原文。'
+ state()
+}
+$('#voiceOpen').innerHTML=mic+'语音'
+$('#voiceOpen').onclick=()=>{
+ input.value='';keep.checked=true;error.textContent=''
+ $('#voiceTitle').textContent=(demo?'示例 · 仅试用':'我的记录')+' / '+key(sel)
+ local=!!Recognition&&'processLocally' in new Recognition()
+ listen.hidden=!Recognition;listen.style.display=Recognition?'':'none'
+ tip.textContent=!Recognition?'请点文字框，用键盘麦克风听写。':local?'仅使用设备端普通话识别，需已安装语言包。':'浏览器可能把语音发给系统识别服务。点上方按钮开始，或用键盘听写。'
+ preview();box.showModal()
+}
+input.oninput=preview;keep.onchange=state;$('#fields').onchange=state
+$('#cancelVoice').onclick=()=>box.close()
+box.onclose=()=>{let s=session;session=null;if(s)s.abort();input.value=''}
+listen.onclick=()=>{
+ if(session){session.stop();return}
+ let s=new Recognition(),prefix=input.value.trim()
+ session=s;s.lang='zh-CN';s.interimResults=true;s.continuous=true
+ if(local)s.processLocally=true
+ error.textContent='';state()
+ s.onresult=e=>{
+ if(s!==session)return
+ let text=Array.from(e.results,r=>r[0].transcript).join('')
+ input.value=(prefix?prefix+'，':'')+text;preview()
+ }
+ s.onend=()=>{if(s===session){session=null;state()}}
+ s.onerror=()=>{if(s===session){session=null;error.textContent='语音识别不可用，请点文字框用中文键盘听写。';state()}}
+ try{s.start()}catch{s.onerror()}
+}
+apply.onclick=()=>{
+ let e=rec(sel)
+ all('#fields input').forEach((el,k)=>{if(el.checked){let [i,v]=items[k];if(i<3)e.s[i]=v;else e.h[i-3]=v}})
+ if(keep.checked)e.note=[e.note,input.value.trim()].filter(Boolean).join('\n')
+ save(e);box.close();active=-1;render()
+}
+})()
+</script>
+</html>
